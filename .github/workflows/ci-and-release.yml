@@ -1,0 +1,232 @@
+# ==============================================================================
+# CI Doğrulama, Çoklu Platform Masaüstü/Web Derleme ve GitHub Release İş Akışı
+# ==============================================================================
+# - Her push ve pull_request işleminde test matrisini, Linux/macOS/Windows masaüstü
+#   derlemelerini ve Emscripten WebAssembly derlemelerini doğrular.
+# - "v*" biçiminde bir Git etiketi (tag) gönderildiğinde veya elle tetiklendiğinde
+#   tüm platformların derlenmiş çıktılarını GitHub Releases bölümüne yükler.
+# ==============================================================================
+
+name: CI ve Sürüm Yayını (Masaüstü + WebAssembly)
+
+on:
+  push:
+    branches-ignore:
+      - gh-pages
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "İsteğe bağlı GitHub Release etiketi (örn. v1.0.0)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  # ----------------------------------------------------------------------------
+  # 1. Çoklu kurulum yolu tespiti ve betik doğrulama matrisi
+  # ----------------------------------------------------------------------------
+  verify-matrix:
+    name: Esneklik Matrisi Doğrulaması
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Otomatik doğrulama matrisini çalıştır
+        run: |
+          chmod +x tests/verify_matrix.sh scripts/*.sh
+          ./tests/verify_matrix.sh
+
+  # ----------------------------------------------------------------------------
+  # 2. Masaüstü derlemeleri (Linux, Apple Silicon macOS, Windows)
+  # ----------------------------------------------------------------------------
+  build-desktop:
+    name: Masaüstü Derle (${{ matrix.label }})
+    needs: verify-matrix
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: linux-x64
+            archive_ext: tar.gz
+          - os: macos-latest
+            label: macos-arm64
+            archive_ext: tar.gz
+          - os: windows-latest
+            label: windows-x64
+            archive_ext: zip
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      # Linux: raylib 5.5 kütüphanesini önbellekli olarak kur
+      - name: Linux bağımlılıklarını ve raylib'i kur
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libgl1-mesa-dev libglu1-mesa-dev libraylib-dev
+
+      # macOS: Homebrew ile raylib kur
+      - name: macOS raylib kur
+        if: runner.os == 'macOS'
+        run: brew install raylib
+
+      # Windows: MSYS2 UCRT64 ile gcc + raylib kur (scripts/build.ps1 otomatik algılar)
+      - name: Windows MSYS2 UCRT64 gcc ve raylib kur
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-raylib
+
+      # Keşfedilen tüm oyunları Release modunda derle ve varlıklarıyla paketle
+      - name: Keşfedilen tüm oyunları derle
+        shell: bash
+        run: |
+          mkdir -p dist/${{ matrix.label }}
+          while IFS='|' read -r slug rel_dir c_files assets; do
+            [[ -z "$slug" ]] && continue
+            echo ">>> Oyun derleniyor: $slug ($c_files)"
+            pkg_dir="dist/${{ matrix.label }}/$slug"
+            mkdir -p "$pkg_dir"
+
+            if [[ "${{ runner.os }}" == "Windows" ]]; then
+              # Virgülle ayrılmış PowerShell kaynak listesi oluştur
+              ps_sources=""
+              for f in $c_files; do
+                if [[ -n "$ps_sources" ]]; then
+                  ps_sources="$ps_sources,'$f'"
+                else
+                  ps_sources="'$f'"
+                fi
+              done
+              powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \
+                "& './scripts/build.ps1' -Source @($ps_sources) -Output '$pkg_dir/$slug.exe' -Mode release"
+            else
+              src_args=()
+              for f in $c_files; do
+                src_args+=(--source "$f")
+              done
+              ./scripts/build.sh "${src_args[@]}" --output "$pkg_dir/$slug" --mode release --no-compile-commands
+            fi
+
+            # Oyun klasöründe img/assets/resources varsa çalıştırılabilir dosyanın yanına kopyala
+            if [[ -n "$assets" ]]; then
+              IFS=',' read -ra asset_arr <<< "$assets"
+              for a in "${asset_arr[@]}"; do
+                src_asset="$rel_dir/$a"
+                [[ "$rel_dir" == "." ]] && src_asset="$a"
+                if [[ -d "$src_asset" ]]; then
+                  cp -r "$src_asset" "$pkg_dir/$a"
+                fi
+              done
+            fi
+          done < <(./scripts/discover-games.sh .)
+
+      - name: Çıktıları arşivle
+        shell: bash
+        run: |
+          mkdir -p release-bundles
+          if [[ "${{ matrix.archive_ext }}" == "zip" ]]; then
+            powershell.exe -NoProfile -Command "Compress-Archive -Path 'dist/${{ matrix.label }}/*' -DestinationPath 'release-bundles/raylib-games-${{ matrix.label }}.zip' -Force"
+          else
+            tar -czf "release-bundles/raylib-games-${{ matrix.label }}.tar.gz" -C "dist/${{ matrix.label }}" .
+          fi
+
+      - name: Masaüstü paketini yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.label }}
+          path: release-bundles/*
+
+  # ----------------------------------------------------------------------------
+  # 3. WebAssembly (Emscripten) derlemesi
+  # ----------------------------------------------------------------------------
+  build-web:
+    name: WebAssembly Derle (Emscripten)
+    needs: verify-matrix
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Emscripten SDK kur
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: "3.1.74"
+
+      - name: WebAssembly raylib önbelleğini kontrol et
+        id: cache-raylib-web
+        uses: actions/cache@v4
+        with:
+          path: .raylib-web
+          key: raylib-web-5.5-emsdk-3.1.74
+
+      - name: raylib 5.5 kütüphanesini PLATFORM_WEB için derle
+        if: steps.cache-raylib-web.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL https://github.com/raysan5/raylib/archive/refs/tags/5.5.tar.gz -o /tmp/raylib.tar.gz
+          tar -xzf /tmp/raylib.tar.gz -C /tmp
+          emmake make -C /tmp/raylib-5.5/src PLATFORM=PLATFORM_WEB -j"$(nproc)"
+          mkdir -p .raylib-web/include .raylib-web/lib
+          cp /tmp/raylib-5.5/src/raylib.h /tmp/raylib-5.5/src/raymath.h /tmp/raylib-5.5/src/rlgl.h .raylib-web/include/
+          cp /tmp/raylib-5.5/src/libraylib.a .raylib-web/lib/
+
+      - name: Tüm keşfedilen oyunları WebAssembly olarak derle
+        run: |
+          mkdir -p release-bundles dist/web
+          while IFS='|' read -r slug rel_dir c_files assets; do
+            [[ -z "$slug" ]] && continue
+            echo ">>> WebAssembly derleniyor: $slug ($c_files)"
+            out_dir="dist/web/$slug"
+            mkdir -p "$out_dir"
+            src_args=()
+            for f in $c_files; do
+              src_args+=(--source "$f")
+            done
+            RAYLIB_WEB_LIB="$PWD/.raylib-web/lib/libraylib.a" \
+            RAYLIB_INCLUDE="$PWD/.raylib-web/include" \
+            ./scripts/build.sh --web "${src_args[@]}" --output "$out_dir/index.html" --no-compile-commands
+          done < <(./scripts/discover-games.sh .)
+
+          (cd dist/web && zip -r ../../release-bundles/raylib-games-web-all.zip .)
+
+      - name: WebAssembly paketini yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-all
+          path: release-bundles/raylib-games-web-all.zip
+
+  # ----------------------------------------------------------------------------
+  # 4. GitHub Releases yayını (etiket v* gönderildiğinde veya elle tetiklenince)
+  # ----------------------------------------------------------------------------
+  release:
+    name: GitHub Release Yayınla
+    needs: [build-desktop, build-web]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tüm derleme paketlerini indir
+        uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts
+          merge-multiple: true
+
+      - name: GitHub Release oluştur ve dosyaları ekle
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
+          name: "Sürüm ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}"
+          generate_release_notes: true
+          files: all-artifacts/*

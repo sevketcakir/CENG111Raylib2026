@@ -1,0 +1,87 @@
+# Özel dışlamalar (derlenmeyecek/paylaşılmayacak yerel çalışma dosyaları)
+exclude
+
+# Yerel makineye özel derleyici/raylib yolları ve otomatik oluşturulan junction klasörü
+raylib.local.env
+.raylib-env/
+
+# Derleme klasörleri
+build/
+bin/
+out/
+cmake-build-*/
+
+# Önkoşul ve bağımlılık dosyaları
+*.d
+
+# Nesne (object) dosyaları
+*.o
+*.obj
+*.ko
+*.elf
+
+# Önceden derlenmiş başlıklar (precompiled headers)
+*.gch
+*.pch
+
+# Kütüphaneler
+*.lib
+*.a
+*.la
+*.lo
+*.so
+*.so.*
+*.dll
+*.dylib
+
+# Çalıştırılabilir dosyalar ve hata ayıklama sembolleri
+*.exe
+*.out
+*.app
+*.i*86
+*.x86_64
+*.hex
+*.pdb
+*.ilk
+*.exp
+*.map
+*.idb
+*.su
+*.dSYM/
+
+# Profil ve çökme dökümleri
+*.gcda
+*.gcno
+*.gcov
+gmon.out
+core
+core.*
+
+# CMake / derleyici araç çıktıları (compile_commands.json makineye özeldir)
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+install_manifest.txt
+CTestTestfile.cmake
+compile_commands.json
+.cache/
+
+# Web / Emscripten (raylib WebAssembly çıktıları)
+*.wasm
+*.wasm.map
+*.data
+*.js.mem
+
+# Günlük dosyaları
+*.log
+
+# Editör ve IDE klasörleri (NOT: .vscode/ başlangıç ayarları için repoda tutulur)
+.vs/
+.idea/
+*.swp
+*.swo
+*~
+
+# İşletim sistemi dosyaları
+.DS_Store
+Thumbs.db

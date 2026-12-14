@@ -1,0 +1,203 @@
+{
+    // VS Code Çoklu İşletim Sistemi Raylib Derleme Görevleri
+    // Linux ve macOS (Intel / Apple Silicon) için scripts/build.sh,
+    // Windows (raylib kurulumu, Dev-C++, w64devkit, MSYS2) için scripts/build.ps1 kullanılır.
+    "version": "2.0.0",
+    "tasks": [
+        {
+            // Varsayılan derleme görevi (Ctrl+Shift+B / Cmd+Shift+B): Açık .c dosyasını Debug modunda derler
+            "label": "build debug",
+            "type": "shell",
+            "command": "${workspaceFolder}/scripts/build.sh",
+            "args": [
+                "--source",
+                "${file}",
+                "--output",
+                "${fileDirname}/build/${fileBasenameNoExtension}",
+                "--mode",
+                "debug"
+            ],
+            "windows": {
+                "command": "powershell.exe",
+                "args": [
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    "${workspaceFolder}/scripts/build.ps1",
+                    "-Source",
+                    "${file}",
+                    "-Output",
+                    "${fileDirname}/build/${fileBasenameNoExtension}.exe",
+                    "-Mode",
+                    "debug"
+                ]
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": [
+                "$gcc"
+            ]
+        },
+        {
+            // Açık .c dosyasını optimize edilmiş Release modunda derler
+            "label": "build release",
+            "type": "shell",
+            "command": "${workspaceFolder}/scripts/build.sh",
+            "args": [
+                "--source",
+                "${file}",
+                "--output",
+                "${fileDirname}/build/${fileBasenameNoExtension}",
+                "--mode",
+                "release"
+            ],
+            "windows": {
+                "command": "powershell.exe",
+                "args": [
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    "${workspaceFolder}/scripts/build.ps1",
+                    "-Source",
+                    "${file}",
+                    "-Output",
+                    "${fileDirname}/build/${fileBasenameNoExtension}.exe",
+                    "-Mode",
+                    "release"
+                ]
+            },
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ]
+        },
+        {
+            // Çoklu .c dosyasından oluşan oyunlar için aktif klasördeki tüm .c dosyalarını birlikte derler
+            "label": "build folder (debug)",
+            "type": "shell",
+            "command": "${workspaceFolder}/scripts/build.sh",
+            "args": [
+                "--all-dir",
+                "${fileDirname}",
+                "--output",
+                "${fileDirname}/build/${fileDirnameBasename}",
+                "--mode",
+                "debug"
+            ],
+            "windows": {
+                "command": "powershell.exe",
+                "args": [
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    "${workspaceFolder}/scripts/build.ps1",
+                    "-AllDir",
+                    "${fileDirname}",
+                    "-Output",
+                    "${fileDirname}/build/${fileDirnameBasename}.exe",
+                    "-Mode",
+                    "debug"
+                ]
+            },
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ]
+        },
+        {
+            // Yerel Emscripten (emcc) kuruluysa açık .c dosyasını WebAssembly (.html/.js/.wasm) olarak derler
+            "label": "build web (emscripten)",
+            "type": "shell",
+            "command": "${workspaceFolder}/scripts/build.sh",
+            "args": [
+                "--web",
+                "--source",
+                "${file}",
+                "--output",
+                "${fileDirname}/build/web/${fileBasenameNoExtension}"
+            ],
+            "windows": {
+                "command": "powershell.exe",
+                "args": [
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    "${workspaceFolder}/scripts/build.ps1",
+                    "-Web",
+                    "-Source",
+                    "${file}",
+                    "-Output",
+                    "${fileDirname}/build/web/${fileBasenameNoExtension}.html"
+                ]
+            },
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ]
+        },
+        {
+            // Hata ayıklayıcı (gdb/lldb) olmadan doğrudan derleyip çalıştırır
+            "label": "run",
+            "type": "shell",
+            "command": "${workspaceFolder}/scripts/build.sh",
+            "args": [
+                "--source",
+                "${file}",
+                "--output",
+                "${fileDirname}/build/${fileBasenameNoExtension}",
+                "--mode",
+                "debug",
+                "--run"
+            ],
+            "windows": {
+                "command": "powershell.exe",
+                "args": [
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    "${workspaceFolder}/scripts/build.ps1",
+                    "-Source",
+                    "${file}",
+                    "-Output",
+                    "${fileDirname}/build/${fileBasenameNoExtension}.exe",
+                    "-Mode",
+                    "debug",
+                    "-Run"
+                ]
+            },
+            "group": "test",
+            "problemMatcher": [
+                "$gcc"
+            ]
+        },
+        {
+            // Sistemde algılanan derleyici, raylib yolu ve IntelliSense durumunu raporlar
+            "label": "check environment",
+            "type": "shell",
+            "command": "${workspaceFolder}/scripts/build.sh",
+            "args": [
+                "--check"
+            ],
+            "windows": {
+                "command": "powershell.exe",
+                "args": [
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    "${workspaceFolder}/scripts/build.ps1",
+                    "-Check"
+                ]
+            },
+            "group": "none",
+            "problemMatcher": []
+        }
+    ]
+}

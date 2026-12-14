@@ -1,0 +1,88 @@
+{
+    "configurations": [
+        {
+            "name": "Win32",
+            "compileCommands": "${workspaceFolder}/compile_commands.json",
+            "includePath": [
+                "${env:RAYLIB_PATH}/include",
+                "${env:RAYLIB_PATH}/src",
+                "C:/raylib/raylib/src/**",
+                "C:/raylib/include",
+                "C:/w64devkit/include",
+                "C:/Program Files (x86)/Dev-Cpp/MinGW64/include",
+                "C:/Program Files (x86)/Dev-Cpp/MinGW64/x86_64-w64-mingw32/include",
+                "C:/Program Files (x86)/Dev-Cpp/TDM-GCC-64/include",
+                "C:/Program Files/Dev-Cpp/MinGW64/include",
+                "C:/Dev-Cpp/MinGW64/include",
+                "C:/msys64/ucrt64/include",
+                "C:/msys64/mingw64/include",
+                "${workspaceFolder}/**"
+            ],
+            "defines": [
+                "_DEBUG",
+                "UNICODE",
+                "_UNICODE",
+                "GRAPHICS_API_OPENGL_33",
+                "PLATFORM_DESKTOP"
+            ],
+            "compilerPath": "gcc.exe",
+            "cStandard": "c99",
+            "cppStandard": "c++14",
+            "intelliSenseMode": "${default}"
+        },
+        {
+            "name": "Mac",
+            "compileCommands": "${workspaceFolder}/compile_commands.json",
+            "includePath": [
+                "/opt/homebrew/include",
+                "/opt/homebrew/opt/raylib/include",
+                "/usr/local/include",
+                "/usr/local/opt/raylib/include",
+                "/opt/local/include",
+                "${env:RAYLIB_PATH}/include",
+                "${env:RAYLIB_PATH}/src",
+                "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/**",
+                "${workspaceFolder}/**"
+            ],
+            "defines": [
+                "_DEBUG",
+                "UNICODE",
+                "_UNICODE",
+                "GRAPHICS_API_OPENGL_33",
+                "PLATFORM_DESKTOP"
+            ],
+            "macFrameworkPath": [
+                "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks"
+            ],
+            "compilerPath": "/usr/bin/clang",
+            "cStandard": "c99",
+            "cppStandard": "c++14",
+            "intelliSenseMode": "${default}"
+        },
+        {
+            "name": "Linux",
+            "compileCommands": "${workspaceFolder}/compile_commands.json",
+            "includePath": [
+                "/usr/include",
+                "/usr/local/include",
+                "${env:RAYLIB_PATH}/include",
+                "${env:RAYLIB_PATH}/src",
+                "${env:HOME}/raylib/src",
+                "/opt/raylib/include",
+                "${workspaceFolder}/**"
+            ],
+            "defines": [
+                "_DEBUG",
+                "UNICODE",
+                "_UNICODE",
+                "GRAPHICS_API_OPENGL_33",
+                "PLATFORM_DESKTOP"
+            ],
+            "compilerPath": "/usr/bin/gcc",
+            "cStandard": "c99",
+            "cppStandard": "c++14",
+            "intelliSenseMode": "${default}"
+        }
+    ],
+    "version": 4
+}

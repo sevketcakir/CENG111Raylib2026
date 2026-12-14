@@ -1,0 +1,61 @@
+{
+    // VS Code Çoklu İşletim Sistemi Başlatma ve Hata Ayıklama Yapılandırması
+    // Çalışma dizini (cwd) açık dosyanın klasörüdür; böylece img/ gibi göreceli varlık yolları sorunsuz çalışır.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${fileDirname}/build/${fileBasenameNoExtension}",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${fileDirname}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "gdb için düzenli yazdırmayı etkinleştir",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                }
+            ],
+            "windows": {
+                "program": "${fileDirname}/build/${fileBasenameNoExtension}.exe",
+                // build.ps1 ön-görevi algılanan derleyicinin bin klasörünü .raylib-env/bin altına bağlar
+                "miDebuggerPath": "${workspaceFolder}/.raylib-env/bin/gdb.exe"
+            },
+            "osx": {
+                "MIMode": "lldb"
+            },
+            "linux": {
+                "miDebuggerPath": "gdb"
+            },
+            "preLaunchTask": "build debug"
+        },
+        {
+            "name": "Run",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${fileDirname}/build/${fileBasenameNoExtension}",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${fileDirname}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "gdb",
+            "windows": {
+                "program": "${fileDirname}/build/${fileBasenameNoExtension}.exe",
+                "miDebuggerPath": "${workspaceFolder}/.raylib-env/bin/gdb.exe"
+            },
+            "osx": {
+                "MIMode": "lldb"
+            },
+            "linux": {
+                "miDebuggerPath": "gdb"
+            },
+            "preLaunchTask": "build release"
+        }
+    ]
+}

@@ -1,0 +1,165 @@
+# ==============================================================================
+# Çoklu Dal (Branch) ve Çoklu Oyun WebAssembly -> GitHub Pages Yayın İş Akışı
+# ==============================================================================
+# Özellikler:
+#   - Hangi dala (branch) push yapılırsa yapılsın o daldaki tüm oyunları keşfeder
+#     ve Emscripten (WebAssembly) ile derler.
+#   - gh-pages dalında yalnızca ilgili dalın klasörünü (<dal-adi>/<oyun-adi>/)
+#     günceller; diğer dallardaki oyunları SİLMEZ (böylece 2+ dal aynı anda yayında kalır).
+#   - Kök dizindeki index.html oyun portalını tüm dalları ve oyunları listeleyecek
+#     şekilde otomatik olarak yeniden oluşturur.
+# ==============================================================================
+
+name: WebAssembly GitHub Pages Yayını
+
+on:
+  push:
+    branches:
+      - "**"
+    branches-ignore:
+      - gh-pages
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "pages-${{ github.ref_name }}"
+  cancel-in-progress: false
+
+jobs:
+  deploy-pages:
+    name: Dal Oyunlarını WebAssembly ile Yayınla
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Emscripten SDK kur
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: "3.1.74"
+
+      - name: WebAssembly raylib önbelleğini kontrol et
+        id: cache-raylib-web
+        uses: actions/cache@v4
+        with:
+          path: .raylib-web
+          key: raylib-web-5.5-emsdk-3.1.74
+
+      - name: raylib 5.5 kütüphanesini PLATFORM_WEB için derle
+        if: steps.cache-raylib-web.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL https://github.com/raysan5/raylib/archive/refs/tags/5.5.tar.gz -o /tmp/raylib.tar.gz
+          tar -xzf /tmp/raylib.tar.gz -C /tmp
+          emmake make -C /tmp/raylib-5.5/src PLATFORM=PLATFORM_WEB -j"$(nproc)"
+          mkdir -p .raylib-web/include .raylib-web/lib
+          cp /tmp/raylib-5.5/src/raylib.h /tmp/raylib-5.5/src/raymath.h /tmp/raylib-5.5/src/rlgl.h .raylib-web/include/
+          cp /tmp/raylib-5.5/src/libraylib.a .raylib-web/lib/
+
+      - name: Bu daldaki tüm oyunları WebAssembly olarak derle
+        run: |
+          chmod +x scripts/*.sh
+          mkdir -p _branch_out
+          while IFS='|' read -r slug rel_dir c_files assets; do
+            [[ -z "$slug" ]] && continue
+            echo ">>> WebAssembly derleniyor: $slug ($c_files)"
+            out_dir="_branch_out/$slug"
+            mkdir -p "$out_dir"
+            src_args=()
+            for f in $c_files; do
+              src_args+=(--source "$f")
+            done
+            RAYLIB_WEB_LIB="$PWD/.raylib-web/lib/libraylib.a" \
+            RAYLIB_INCLUDE="$PWD/.raylib-web/include" \
+            ./scripts/build.sh --web "${src_args[@]}" --output "$out_dir/index.html" --no-compile-commands
+          done < <(./scripts/discover-games.sh .)
+
+      - name: Mevcut gh-pages içeriğini al ve bu dalı güncelle
+        run: |
+          BRANCH_SLUG="$(printf '%s' "${GITHUB_REF_NAME}" | tr '/ ' '--' | tr -cd 'A-Za-z0-9_.-')"
+          echo "Dal klasörü: games/$BRANCH_SLUG"
+
+          mkdir -p _site
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git fetch origin gh-pages --depth=1
+            git archive origin/gh-pages | tar -x -C _site
+          fi
+
+          rm -rf "_site/games/$BRANCH_SLUG"
+          mkdir -p "_site/games/$BRANCH_SLUG"
+          if compgen -G "_branch_out/*" >/dev/null 2>&1; then
+            cp -r _branch_out/* "_site/games/$BRANCH_SLUG/"
+          fi
+
+          # Tüm dallardaki tüm oyunları listeleyen ana menü (index.html) dosyasını üret
+          python3 - <<'PYEOF'
+          import html
+          import os
+
+          site_games = os.path.join("_site", "games")
+          branches = {}
+          if os.path.isdir(site_games):
+              for b in sorted(os.listdir(site_games)):
+                  bpath = os.path.join(site_games, b)
+                  if not os.path.isdir(bpath):
+                      continue
+                  games = []
+                  for g in sorted(os.listdir(bpath)):
+                      gpath = os.path.join(bpath, g, "index.html")
+                      if os.path.isfile(gpath):
+                          games.append(g)
+                  if games:
+                      branches[b] = games
+
+          cards = []
+          for b, games in branches.items():
+              items = "\n".join(
+                  f'<li><a href="games/{html.escape(b)}/{html.escape(g)}/index.html">{html.escape(g)}</a></li>'
+                  for g in games
+              )
+              cards.append(
+                  f'<section class="card"><h2>Dal: {html.escape(b)}</h2><ul>{items}</ul></section>'
+              )
+
+          body_content = "\n".join(cards) if cards else "<p>Henüz yayınlanmış bir oyun bulunmuyor.</p>"
+          page = f"""<!DOCTYPE html>
+          <html lang="tr">
+          <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1" />
+            <title>raylib_games - WebAssembly Oyun Portalı</title>
+            <style>
+              body {{ font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 2rem; }}
+              main {{ max-width: 900px; margin: 0 auto; }}
+              h1 {{ margin-bottom: 0.4rem; color: #38bdf8; }}
+              p.sub {{ color: #94a3b8; margin-top: 0; margin-bottom: 2rem; }}
+              .grid {{ display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }}
+              .card {{ background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1.25rem; }}
+              .card h2 {{ margin-top: 0; font-size: 1.1rem; color: #f8fafc; }}
+              ul {{ list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; }}
+              a {{ display: block; padding: 0.6rem 0.9rem; background: #0284c7; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; }}
+              a:hover {{ background: #0ea5e9; }}
+            </style>
+          </head>
+          <body>
+            <main>
+              <h1>raylib_games - WebAssembly Oyun Portalı</h1>
+              <p class="sub">Farklı Git dallarındaki (branch) tüm C + raylib oyunlarını doğrudan tarayıcıda oynayın.</p>
+              <div class="grid">
+                {body_content}
+              </div>
+            </main>
+          </body>
+          </html>
+          """
+          with open(os.path.join("_site", "index.html"), "w", encoding="utf-8") as fh:
+              fh.write(page)
+          PYEOF
+
+      - name: GitHub Pages (gh-pages) dalına yayınla
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./_site
+          keep_files: false
