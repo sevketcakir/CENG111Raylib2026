@@ -170,6 +170,12 @@ function Find-RaylibInstallation {
     $roots.Add(@{ Path = "D:\raylib"; Label = "D:\raylib" })
     $roots.Add(@{ Path = (Join-Path $env:USERPROFILE "raylib"); Label = "Kullanıcı klasörü raylib" })
     $roots.Add(@{ Path = (Join-Path $RepoRoot "raylib"); Label = "Repo içi raylib" })
+    $roots.Add(@{ Path = "C:\msys64\ucrt64"; Label = "MSYS2 UCRT64" })
+    $roots.Add(@{ Path = "C:\msys64\mingw64"; Label = "MSYS2 MinGW64" })
+    $roots.Add(@{ Path = "C:\msys64\mingw32"; Label = "MSYS2 MinGW32" })
+    $roots.Add(@{ Path = "C:\Program Files (x86)\Dev-Cpp\MinGW64"; Label = "Dev-C++ MinGW64" })
+    $roots.Add(@{ Path = "C:\Program Files (x86)\Dev-Cpp\MinGW64\x86_64-w64-mingw32"; Label = "Dev-C++ MinGW32 Sysroot" })
+    $roots.Add(@{ Path = "C:\Dev-Cpp\MinGW64"; Label = "C:\Dev-Cpp MinGW64" })
 
     foreach ($entry in $roots) {
         $root = $entry.Path
@@ -441,12 +447,14 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # Dinamik raylib (.dll) kullanılıyorsa çalıştırılabilir dosyanın yanına kopyalamayı dene
-$DllCandidate = Join-Path $RaylibInfo.LibDir "raylib.dll"
-if (-not (Test-Path $DllCandidate)) {
-    $DllCandidate = Join-Path $CompilerBin "raylib.dll"
-}
-if (Test-Path $DllCandidate) {
-    Copy-Item -Path $DllCandidate -Destination (Join-Path $OutDir "raylib.dll") -Force
+foreach ($dllName in @("raylib.dll", "libraylib.dll")) {
+    foreach ($dllDir in @($RaylibInfo.LibDir, $CompilerBin)) {
+        $dllCandidate = Join-Path $dllDir $dllName
+        if (Test-Path $dllCandidate) {
+            Copy-Item -Path $dllCandidate -Destination (Join-Path $OutDir $dllName) -Force
+            break
+        }
+    }
 }
 
 Write-Host "[BAŞARILI] Oluşturuldu: $Output"
