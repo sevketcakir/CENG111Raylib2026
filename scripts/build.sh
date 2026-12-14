@@ -638,7 +638,7 @@ compile_commands_olustur
 # Derleme bayraklarını hazırla
 COMPILE_FLAGS=("-Wall" "-std=c99" "-Wno-missing-braces")
 if [[ "$WEB_MODE" -eq 1 ]]; then
-    COMPILE_FLAGS+=("-Os" "-DPLATFORM_WEB" "-sUSE_GLFW=3" "-sTOTAL_MEMORY=67108864" "-sALLOW_MEMORY_GROWTH=1")
+    COMPILE_FLAGS+=("-Os" "-DPLATFORM_WEB" "-sUSE_GLFW=3" "-sINITIAL_MEMORY=67108864" "-sALLOW_MEMORY_GROWTH=1")
     # Oyun klasöründe varlık klasörü varsa tarayıcı paketine göm
     for asset_dir in img assets resources; do
         if [[ -d "$FIRST_SRC_DIR/$asset_dir" ]]; then
@@ -663,10 +663,10 @@ echo "[DERLEME] Mod: $MODE | Sistem: $DETECTED_OS ($DETECTED_ARCH) | Hedef: $OUT
     "${ABS_SOURCES[@]}" \
     -o "$OUTPUT" \
     "${COMPILE_FLAGS[@]}" \
-    "${RAYLIB_CFLAGS[@]}" \
+    ${RAYLIB_CFLAGS[@]+"${RAYLIB_CFLAGS[@]}"} \
     "-I$FIRST_SRC_DIR" \
-    "${RAYLIB_LDFLAGS[@]}" \
-    "${RAYLIB_LDLIBS[@]}"
+    ${RAYLIB_LDFLAGS[@]+"${RAYLIB_LDFLAGS[@]}"} \
+    ${RAYLIB_LDLIBS[@]+"${RAYLIB_LDLIBS[@]}"}
 
 echo "[BAŞARILI] Oluşturuldu: $OUTPUT"
 

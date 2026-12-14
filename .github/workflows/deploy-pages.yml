@@ -14,8 +14,6 @@ name: WebAssembly GitHub Pages Yayını
 
 on:
   push:
-    branches:
-      - "**"
     branches-ignore:
       - gh-pages
   workflow_dispatch:

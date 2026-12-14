@@ -329,7 +329,7 @@ if ($Web) {
     if (-not (Test-Path $outParent)) { New-Item -ItemType Directory -Path $outParent -Force | Out-Null }
 
     $webInc = Split-Path -Parent $webLib
-    $webArgs = @($absSources) + @("-o", $Output, "-Os", "-Wall", "-std=c99", "-DPLATFORM_WEB", "-I$webInc", "-I$firstDir", "-sUSE_GLFW=3", "-sTOTAL_MEMORY=67108864", "-sALLOW_MEMORY_GROWTH=1", $webLib)
+    $webArgs = @($absSources) + @("-o", $Output, "-Os", "-Wall", "-std=c99", "-DPLATFORM_WEB", "-I$webInc", "-I$firstDir", "-sUSE_GLFW=3", "-sINITIAL_MEMORY=67108864", "-sALLOW_MEMORY_GROWTH=1", $webLib)
     foreach ($asset in @("img", "assets", "resources")) {
         $assetPath = Join-Path $firstDir $asset
         if (Test-Path $assetPath) {

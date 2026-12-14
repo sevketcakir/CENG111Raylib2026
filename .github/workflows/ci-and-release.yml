@@ -72,7 +72,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libgl1-mesa-dev libglu1-mesa-dev libraylib-dev
+          sudo apt-get install -y build-essential pkg-config cmake libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libgl1-mesa-dev libglu1-mesa-dev libraylib-dev
 
       # macOS: Homebrew ile raylib kur
       - name: macOS raylib kur
@@ -91,9 +91,14 @@ jobs:
             mingw-w64-ucrt-x86_64-raylib
 
       # Keşfedilen tüm oyunları Release modunda derle ve varlıklarıyla paketle
-      - name: Keşfedilen tüm oyunları derle
+      - name: Ortamı kontrol et ve keşfedilen tüm oyunları derle
         shell: bash
         run: |
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File "./scripts/build.ps1" -Check -NoCompileCommands
+          else
+            ./scripts/build.sh --check --no-compile-commands
+          fi
           mkdir -p dist/${{ matrix.label }}
           while IFS='|' read -r slug rel_dir c_files assets; do
             [[ -z "$slug" ]] && continue

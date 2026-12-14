@@ -60,12 +60,43 @@ EOF
 echo "=== raylib_games Çoklu Kurulum Esneklik Test Matrisi ==="
 
 # ------------------------------------------------------------------------------
-# Test 1: Gerçek Linux pkg-config tespiti
+# Test 1: İzole Linux pkg-config tespiti (çıplak CI runner üzerinde de çalışır)
 # ------------------------------------------------------------------------------
-t1_out="$("$BUILD_SH" --check --no-compile-commands 2>&1)"
-if iceriyor_mu "$t1_out" "İşletim Sistemi : LINUX" "Test 1 (Linux pkg-config)" &&
-   iceriyor_mu "$t1_out" "pkg-config" "Test 1 (Linux pkg-config)"; then
-    test_basarili "Test 1: Gerçek Linux pkg-config ortam tespiti"
+sys1="$TMP_ROOT/sys1"
+mkdir -p "$sys1/usr/include" "$sys1/usr/lib" "$sys1/pkgconfig"
+: > "$sys1/usr/include/raylib.h"
+: > "$sys1/usr/lib/libraylib.a"
+cat > "$sys1/pkgconfig/raylib.pc" <<EOF
+prefix=$sys1/usr
+exec_prefix=\${prefix}
+libdir=\${exec_prefix}/lib
+includedir=\${prefix}/include
+
+Name: raylib
+Description: Test raylib
+Version: 5.5.0
+Libs: -L\${libdir} -lraylib
+Cflags: -I\${includedir}
+EOF
+sahte_derleyici_olustur "$sys1/bin" "gcc"
+
+set +e
+t1_out="$(PATH="$sys1/bin:/bin:/usr/bin" \
+    PKG_CONFIG_PATH="$sys1/pkgconfig" \
+    RAYLIB_OVERRIDE_OS=Linux \
+    RAYLIB_OVERRIDE_ARCH=x86_64 \
+    RAYLIB_LOCAL_ENV_FILE="$TMP_ROOT/nonexistent.env" \
+    "$BUILD_SH" --check --no-compile-commands 2>&1)"
+t1_rc=$?
+set -e
+if [[ "$t1_rc" -eq 0 ]] &&
+   iceriyor_mu "$t1_out" "İşletim Sistemi : LINUX" "Test 1 (Linux pkg-config)" &&
+   iceriyor_mu "$t1_out" "pkg-config (5.5.0)" "Test 1 (Linux pkg-config)"; then
+    test_basarili "Test 1: İzole Linux pkg-config ortam tespiti"
+elif [[ "$t1_rc" -ne 0 ]]; then
+    echo "  Test 1 başarısız çıktı (kod=$t1_rc):" >&2
+    printf '%s\n' "$t1_out" | sed 's/^/    /' >&2
+    test_basarisiz "Test 1: İzole Linux pkg-config ortam tespiti"
 fi
 
 # ------------------------------------------------------------------------------
@@ -77,6 +108,7 @@ mkdir -p "$sys2/usr/local/include" "$sys2/usr/local/lib"
 : > "$sys2/usr/local/lib/libraylib.a"
 sahte_derleyici_olustur "$sys2/bin" "gcc"
 
+set +e
 t2_out="$(PATH="$sys2/bin:/bin:/usr/bin" \
     RAYLIB_OVERRIDE_OS=Linux \
     RAYLIB_OVERRIDE_ARCH=x86_64 \
@@ -84,9 +116,16 @@ t2_out="$(PATH="$sys2/bin:/bin:/usr/bin" \
     RAYLIB_DISABLE_PKG_CONFIG=1 \
     RAYLIB_LOCAL_ENV_FILE="$TMP_ROOT/nonexistent.env" \
     "$BUILD_SH" --check --no-compile-commands 2>&1)"
-if iceriyor_mu "$t2_out" "$sys2/usr/local/include" "Test 2 (Linux /usr/local)" &&
+t2_rc=$?
+set -e
+if [[ "$t2_rc" -eq 0 ]] &&
+   iceriyor_mu "$t2_out" "$sys2/usr/local/include" "Test 2 (Linux /usr/local)" &&
    iceriyor_mu "$t2_out" "$sys2/usr/local/lib" "Test 2 (Linux /usr/local)"; then
     test_basarili "Test 2: Linux /usr/local yedek kurulum tespiti"
+elif [[ "$t2_rc" -ne 0 ]]; then
+    echo "  Test 2 başarısız çıktı (kod=$t2_rc):" >&2
+    printf '%s\n' "$t2_out" | sed 's/^/    /' >&2
+    test_basarisiz "Test 2: Linux /usr/local yedek kurulum tespiti"
 fi
 
 # ------------------------------------------------------------------------------
@@ -102,14 +141,22 @@ RAYLIB_PATH=$custom3
 EOF
 sahte_derleyici_olustur "$sys3/bin" "gcc"
 
+set +e
 t3_out="$(PATH="$sys3/bin:/bin:/usr/bin" \
     RAYLIB_OVERRIDE_OS=Linux \
     RAYLIB_OVERRIDE_ARCH=x86_64 \
     RAYLIB_SYSROOT_PREFIX="$sys3" \
     RAYLIB_LOCAL_ENV_FILE="$TMP_ROOT/test3.env" \
     "$BUILD_SH" --check --no-compile-commands 2>&1)"
-if iceriyor_mu "$t3_out" "RAYLIB_PATH ($custom3/src)" "Test 3 (raylib.local.env)"; then
+t3_rc=$?
+set -e
+if [[ "$t3_rc" -eq 0 ]] &&
+   iceriyor_mu "$t3_out" "RAYLIB_PATH ($custom3/src)" "Test 3 (raylib.local.env)"; then
     test_basarili "Test 3: raylib.local.env özel RAYLIB_PATH önceliği"
+elif [[ "$t3_rc" -ne 0 ]]; then
+    echo "  Test 3 başarısız çıktı (kod=$t3_rc):" >&2
+    printf '%s\n' "$t3_out" | sed 's/^/    /' >&2
+    test_basarisiz "Test 3: raylib.local.env özel RAYLIB_PATH önceliği"
 fi
 
 # ------------------------------------------------------------------------------
@@ -121,6 +168,7 @@ mkdir -p "$sys4/usr/local/opt/raylib/include" "$sys4/usr/local/opt/raylib/lib"
 : > "$sys4/usr/local/opt/raylib/lib/libraylib.dylib"
 sahte_derleyici_olustur "$sys4/bin" "clang"
 
+set +e
 t4_out="$(PATH="$sys4/bin:/bin:/usr/bin" \
     RAYLIB_OVERRIDE_OS=Darwin \
     RAYLIB_OVERRIDE_ARCH=x86_64 \
@@ -129,10 +177,17 @@ t4_out="$(PATH="$sys4/bin:/bin:/usr/bin" \
     RAYLIB_DISABLE_BREW=1 \
     RAYLIB_LOCAL_ENV_FILE="$TMP_ROOT/nonexistent.env" \
     "$BUILD_SH" --check --no-compile-commands 2>&1)"
-if iceriyor_mu "$t4_out" "İşletim Sistemi : OSX (x86_64)" "Test 4 (Intel Mac)" &&
+t4_rc=$?
+set -e
+if [[ "$t4_rc" -eq 0 ]] &&
+   iceriyor_mu "$t4_out" "İşletim Sistemi : OSX (x86_64)" "Test 4 (Intel Mac)" &&
    iceriyor_mu "$t4_out" "$sys4/usr/local/opt/raylib" "Test 4 (Intel Mac)" &&
    iceriyor_mu "$t4_out" "-framework Cocoa" "Test 4 (Intel Mac)"; then
     test_basarili "Test 4: macOS Intel (x86_64) /usr/local/opt/raylib tespiti"
+elif [[ "$t4_rc" -ne 0 ]]; then
+    echo "  Test 4 başarısız çıktı (kod=$t4_rc):" >&2
+    printf '%s\n' "$t4_out" | sed 's/^/    /' >&2
+    test_basarisiz "Test 4: macOS Intel (x86_64) /usr/local/opt/raylib tespiti"
 fi
 
 # ------------------------------------------------------------------------------
@@ -144,6 +199,7 @@ mkdir -p "$sys5/opt/homebrew/opt/raylib/include" "$sys5/opt/homebrew/opt/raylib/
 : > "$sys5/opt/homebrew/opt/raylib/lib/libraylib.dylib"
 sahte_derleyici_olustur "$sys5/bin" "clang"
 
+set +e
 t5_out="$(PATH="$sys5/bin:/bin:/usr/bin" \
     RAYLIB_OVERRIDE_OS=Darwin \
     RAYLIB_OVERRIDE_ARCH=arm64 \
@@ -152,10 +208,17 @@ t5_out="$(PATH="$sys5/bin:/bin:/usr/bin" \
     RAYLIB_DISABLE_BREW=1 \
     RAYLIB_LOCAL_ENV_FILE="$TMP_ROOT/nonexistent.env" \
     "$BUILD_SH" --check --no-compile-commands 2>&1)"
-if iceriyor_mu "$t5_out" "İşletim Sistemi : OSX (arm64)" "Test 5 (Apple Silicon Mac)" &&
+t5_rc=$?
+set -e
+if [[ "$t5_rc" -eq 0 ]] &&
+   iceriyor_mu "$t5_out" "İşletim Sistemi : OSX (arm64)" "Test 5 (Apple Silicon Mac)" &&
    iceriyor_mu "$t5_out" "$sys5/opt/homebrew/opt/raylib" "Test 5 (Apple Silicon Mac)" &&
    iceriyor_mu "$t5_out" "-framework OpenGL" "Test 5 (Apple Silicon Mac)"; then
     test_basarili "Test 5: macOS Apple Silicon (arm64) /opt/homebrew/opt/raylib tespiti"
+elif [[ "$t5_rc" -ne 0 ]]; then
+    echo "  Test 5 başarısız çıktı (kod=$t5_rc):" >&2
+    printf '%s\n' "$t5_out" | sed 's/^/    /' >&2
+    test_basarisiz "Test 5: macOS Apple Silicon (arm64) /opt/homebrew/opt/raylib tespiti"
 fi
 
 # ------------------------------------------------------------------------------
@@ -170,18 +233,27 @@ mkdir -p "$sys6/usr/local/opt/raylib/include" "$sys6/usr/local/opt/raylib/lib"
 : > "$sys6/usr/local/opt/raylib/lib/libraylib.a"
 sahte_derleyici_olustur "$sys6/bin" "clang"
 
+set +e
 t6_arm="$(PATH="$sys6/bin:/bin:/usr/bin" RAYLIB_OVERRIDE_OS=Darwin RAYLIB_OVERRIDE_ARCH=arm64 \
     RAYLIB_SYSROOT_PREFIX="$sys6" RAYLIB_DISABLE_PKG_CONFIG=1 RAYLIB_DISABLE_BREW=1 \
     RAYLIB_LOCAL_ENV_FILE="$TMP_ROOT/nonexistent.env" \
     "$BUILD_SH" --check --no-compile-commands 2>&1)"
+t6_arm_rc=$?
 t6_x86="$(PATH="$sys6/bin:/bin:/usr/bin" RAYLIB_OVERRIDE_OS=Darwin RAYLIB_OVERRIDE_ARCH=x86_64 \
     RAYLIB_SYSROOT_PREFIX="$sys6" RAYLIB_DISABLE_PKG_CONFIG=1 RAYLIB_DISABLE_BREW=1 \
     RAYLIB_LOCAL_ENV_FILE="$TMP_ROOT/nonexistent.env" \
     "$BUILD_SH" --check --no-compile-commands 2>&1)"
+t6_x86_rc=$?
+set -e
 
-if iceriyor_mu "$t6_arm" "Apple Silicon Homebrew opt" "Test 6 (arm64 önceliği)" &&
+if [[ "$t6_arm_rc" -eq 0 && "$t6_x86_rc" -eq 0 ]] &&
+   iceriyor_mu "$t6_arm" "Apple Silicon Homebrew opt" "Test 6 (arm64 önceliği)" &&
    iceriyor_mu "$t6_x86" "Intel Homebrew opt" "Test 6 (x86_64 önceliği)"; then
     test_basarili "Test 6: Çift macOS kurulumunda arm64/x86_64 mimari önceliği"
+elif [[ "$t6_arm_rc" -ne 0 || "$t6_x86_rc" -ne 0 ]]; then
+    echo "  Test 6 başarısız çıktı (arm_rc=$t6_arm_rc, x86_rc=$t6_x86_rc):" >&2
+    printf '%s\n%s\n' "$t6_arm" "$t6_x86" | sed 's/^/    /' >&2
+    test_basarisiz "Test 6: Çift macOS kurulumunda arm64/x86_64 mimari önceliği"
 fi
 
 # ------------------------------------------------------------------------------
@@ -347,8 +419,23 @@ for rel in workflows:
     with open(full, "r", encoding="utf-8") as fh:
         content = fh.read()
     assert "\t" not in content, f"YAML dosyasında sekme (tab) karakteri olmamalı: {rel}"
+    # GitHub Actions kuralı: aynı push bloğunda hem branches hem branches-ignore olamaz
+    push_block = re.search(r"(?ms)^  push:\n((?:    .*\n)*)", content)
+    if push_block:
+        blk = push_block.group(1)
+        has_branches = bool(re.search(r"(?m)^    branches:", blk))
+        has_branches_ignore = bool(re.search(r"(?m)^    branches-ignore:", blk))
+        assert not (has_branches and has_branches_ignore), (
+            f"Aynı push bloğunda branches ve branches-ignore birlikte kullanılamaz: {rel}"
+        )
     if has_yaml:
-        yaml.safe_load(content)
+        parsed = yaml.safe_load(content)
+        on_cfg = parsed.get("on", parsed.get(True, {}))
+        if isinstance(on_cfg, dict) and isinstance(on_cfg.get("push"), dict):
+            push_cfg = on_cfg["push"]
+            assert not ("branches" in push_cfg and "branches-ignore" in push_cfg), (
+                f"YAML push bloğunda branches ve branches-ignore birlikte olamaz: {rel}"
+            )
 PYEOF
 
 test_basarili "Test 9: Betik sözdizimi, VS Code JSON, Windows yol tablosu ve YAML doğrulaması"
