@@ -150,16 +150,10 @@ PenguenGuncelle(oyun) — Temel Adım:
 
 1. **`SPACE` basıldığında ve `vurusHakkiVar == true` ise:**
    - `vurusHakkiVar = false` (düşüş başına tek hak) ve `oyuncu.kareIndeks = DOKU_AYI_VUR`.
-   - **Normalize sapma:**
-     ```math
-     d = \frac{\text{sopaKonumu.y} - \text{penguen.konum.y}}{\text{VURUS\_ARALIGI}}
-     ```
+   - **Normalize sapma:** $`d = \frac{\text{sopaKonumu.y} - \text{penguen.konum.y}}{\text{VURUS\_ARALIGI}}`$
    - $|d| \le 1.0$ (`fabsf(d) <= 1.0f`) ise isabetli vuruş (`durum = UCUS`):
      - **Açı:** $\theta = (45^\circ + d \cdot 30^\circ) \cdot \text{DEG2RAD}$ *(erken vuruş `d > 0` dik, geç vuruş `d < 0` yatay; aralık `15°–75°`)*.
-     - **Hız büyüklüğü (mutlaka `fabsf(d)`!):**
-       ```math
-       V = \text{HIZ\_CARPANI} \cdot \text{sopaGucu} \cdot (1.0 - 0.5 \cdot |d|)
-       ```
+     - **Hız büyüklüğü:** $`V = \text{HIZ\_CARPANI} \cdot \text{sopaGucu} \cdot (1.0 - 0.5 \cdot |d|)`$ *(mutlaka `fabsf(d)`!)*.
      - **Hız vektörü:** `hiz.x = V * cosf(theta)` ve `hiz.y = -V * sinf(theta)`.
 - *(Görsel ipucu: `DUSUS` sırasında `sopaKonumu` etrafına `VURUS_ARALIGI` yarıçaplı yarı saydam sarı halka çizilir — dünya koordinatında, `BeginMode2D` içinde.)*
 
