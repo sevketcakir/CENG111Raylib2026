@@ -61,6 +61,31 @@ function Get-ConfigVar {
 $SearchedCompilers = New-Object System.Collections.Generic.List[string]
 $SearchedRaylib = New-Object System.Collections.Generic.List[string]
 
+$KnownCompilerBins = @(
+    "C:\raylib\w64devkit\bin",
+    "C:\raylib\mingw\bin",
+    "D:\raylib\w64devkit\bin",
+    "D:\raylib\mingw\bin",
+    "C:\w64devkit\bin",
+    "D:\w64devkit\bin",
+    "C:\tools\w64devkit\bin",
+    (Join-Path $env:USERPROFILE "w64devkit\bin"),
+    "C:\msys64\ucrt64\bin",
+    "C:\msys64\mingw64\bin",
+    "C:\msys64\mingw32\bin",
+    "C:\Program Files (x86)\Dev-Cpp\MinGW64\bin",
+    "C:\Program Files (x86)\Dev-Cpp\TDM-GCC-64\bin",
+    "C:\Program Files\Dev-Cpp\MinGW64\bin",
+    "C:\Program Files\Dev-Cpp\TDM-GCC-64\bin",
+    "C:\Dev-Cpp\MinGW64\bin",
+    "C:\Dev-Cpp\TDM-GCC-64\bin",
+    "C:\Dev-Cpp\bin",
+    "D:\Dev-Cpp\MinGW64\bin",
+    "C:\TDM-GCC-64\bin",
+    "C:\mingw64\bin",
+    "C:\MinGW\bin"
+)
+
 function Find-GccCompiler {
     # 1) COMPILER_PATH (raylib.local.env veya ortam değişkeni)
     $customBin = Get-ConfigVar "COMPILER_PATH"
@@ -77,31 +102,8 @@ function Find-GccCompiler {
         return $cmd.Source
     }
 
-    # 3) Yaygın Windows öğrenci kurulum klasörleri (raylib kurulumu, w64devkit, Dev-C++, MSYS2, MinGW)
-    $candidateBins = @(
-        "C:\raylib\w64devkit\bin",
-        "C:\raylib\mingw\bin",
-        "C:\w64devkit\bin",
-        "D:\w64devkit\bin",
-        "C:\tools\w64devkit\bin",
-        (Join-Path $env:USERPROFILE "w64devkit\bin"),
-        "C:\Program Files (x86)\Dev-Cpp\MinGW64\bin",
-        "C:\Program Files (x86)\Dev-Cpp\TDM-GCC-64\bin",
-        "C:\Program Files\Dev-Cpp\MinGW64\bin",
-        "C:\Program Files\Dev-Cpp\TDM-GCC-64\bin",
-        "C:\Dev-Cpp\MinGW64\bin",
-        "C:\Dev-Cpp\TDM-GCC-64\bin",
-        "C:\Dev-Cpp\bin",
-        "D:\Dev-Cpp\MinGW64\bin",
-        "C:\msys64\ucrt64\bin",
-        "C:\msys64\mingw64\bin",
-        "C:\msys64\mingw32\bin",
-        "C:\TDM-GCC-64\bin",
-        "C:\mingw64\bin",
-        "C:\MinGW\bin"
-    )
-
-    foreach ($binDir in $candidateBins) {
+    # 3) Yaygın Windows öğrenci kurulum klasörleri (raylib kurulumu, w64devkit, MSYS2, Dev-C++, MinGW)
+    foreach ($binDir in $KnownCompilerBins) {
         if ([string]::IsNullOrWhiteSpace($binDir)) { continue }
         $gccPath = Join-Path $binDir "gcc.exe"
         $SearchedCompilers.Add($gccPath)
@@ -127,8 +129,12 @@ function Test-RaylibLibDir {
     return (Test-Path (Join-Path $LibDir "libraylib.a")) -or (Test-Path (Join-Path $LibDir "libraylib.dll.a"))
 }
 
-function Find-RaylibInstallation {
-    param([string]$CompilerBinDir)
+function Find-RaylibInRoot {
+    param(
+        [string]$Root,
+        [string]$Label
+    )
+    if ([string]::IsNullOrWhiteSpace($Root) -or -not (Test-Path $Root)) { return $null }
 
     $result = @{
         IncludeDir = $null
@@ -137,16 +143,111 @@ function Find-RaylibInstallation {
         SourceDesc = $null
     }
 
+    # Düzen A: <root>\include\raylib.h + <root>\lib\libraylib.*
+    $incA = Join-Path $Root "include"
+    $libA = Join-Path $Root "lib"
+    if ((Test-Path (Join-Path $incA "raylib.h")) -and (Test-RaylibLibDir $libA)) {
+        $result.IncludeDir = (Resolve-Path $incA).Path
+        $result.LibDir = (Resolve-Path $libA).Path
+        $rcCand = Join-Path $Root "src\raylib.rc.data"
+        if (Test-Path $rcCand) { $result.RcData = (Resolve-Path $rcCand).Path }
+        $result.SourceDesc = "$Label ($Root)"
+        return $result
+    }
+
+    # Düzen B: <root>\src\raylib.h + <root>\src\libraylib.a (resmi raylib Windows kurulumu)
+    $srcDir = Join-Path $Root "src"
+    if ((Test-Path (Join-Path $srcDir "raylib.h")) -and (Test-RaylibLibDir $srcDir)) {
+        $result.IncludeDir = (Resolve-Path $srcDir).Path
+        $result.LibDir = (Resolve-Path $srcDir).Path
+        $rcCand = Join-Path $srcDir "raylib.rc.data"
+        if (Test-Path $rcCand) { $result.RcData = (Resolve-Path $rcCand).Path }
+        $result.SourceDesc = "$Label ($srcDir)"
+        return $result
+    }
+
+    # Düzen C: Doğrudan src klasörü verildiyse
+    if ((Test-Path (Join-Path $Root "raylib.h")) -and (Test-RaylibLibDir $Root)) {
+        $result.IncludeDir = (Resolve-Path $Root).Path
+        $result.LibDir = (Resolve-Path $Root).Path
+        $rcCand = Join-Path $Root "raylib.rc.data"
+        if (Test-Path $rcCand) { $result.RcData = (Resolve-Path $rcCand).Path }
+        $result.SourceDesc = "$Label ($Root)"
+        return $result
+    }
+
+    return $null
+}
+
+function Find-RaylibForCompilerBin {
+    param(
+        [string]$CompilerBinDir,
+        [string]$LabelPrefix = "Eşleşen Toolchain"
+    )
+    if ([string]::IsNullOrWhiteSpace($CompilerBinDir) -or -not (Test-Path $CompilerBinDir)) { return $null }
+
+    $compilerParent = Split-Path -Parent $CompilerBinDir
+    if ([string]::IsNullOrWhiteSpace($compilerParent)) { return $null }
+
+    $localRoots = New-Object System.Collections.Generic.List[object]
+    $localRoots.Add(@{ Path = $compilerParent; Label = "$LabelPrefix Sysroot" })
+    $localRoots.Add(@{ Path = (Join-Path $compilerParent "x86_64-w64-mingw32"); Label = "$LabelPrefix MinGW32 Sysroot" })
+
+    # Resmi raylib paketi düzeni: <kök>\w64devkit\bin\gcc.exe <-> <kök>\raylib\src\libraylib.a
+    $grandParent = Split-Path -Parent $compilerParent
+    $parentLeaf = Split-Path -Leaf $compilerParent
+    if (-not [string]::IsNullOrWhiteSpace($grandParent) -and ($parentLeaf -match '^(w64devkit|mingw|mingw64|mingw32)$')) {
+        $localRoots.Add(@{ Path = (Join-Path $grandParent "raylib"); Label = "Resmi raylib paketi" })
+        $localRoots.Add(@{ Path = $grandParent; Label = "Resmi raylib kökü" })
+    }
+
+    foreach ($entry in $localRoots) {
+        $found = Find-RaylibInRoot -Root $entry.Path -Label $entry.Label
+        if ($found) { return $found }
+    }
+    return $null
+}
+
+function Find-CompanionCompilerForRaylib {
+    param([string]$RaylibDir)
+    if ([string]::IsNullOrWhiteSpace($RaylibDir)) { return $null }
+
+    $probeRoots = New-Object System.Collections.Generic.List[string]
+    $cur = $RaylibDir
+    for ($i = 0; $i -lt 3; $i++) {
+        if ([string]::IsNullOrWhiteSpace($cur)) { break }
+        $probeRoots.Add($cur)
+        $parent = Split-Path -Parent $cur
+        if ($parent -eq $cur) { break }
+        $cur = $parent
+    }
+
+    foreach ($r in $probeRoots) {
+        foreach ($sub in @("w64devkit\bin", "mingw\bin", "bin")) {
+            $gccCand = Join-Path $r (Join-Path $sub "gcc.exe")
+            if (Test-Path $gccCand) {
+                return (Resolve-Path $gccCand).Path
+            }
+        }
+    }
+    return $null
+}
+
+function Find-RaylibInstallation {
+    param([string]$CompilerBinDir)
+
     # 1) Açıkça belirtilen RAYLIB_INCLUDE + RAYLIB_LIB
     $incOverride = Get-ConfigVar "RAYLIB_INCLUDE"
     $libOverride = Get-ConfigVar "RAYLIB_LIB"
     if ($incOverride -and $libOverride) {
         $SearchedRaylib.Add("RAYLIB_INCLUDE=$incOverride | RAYLIB_LIB=$libOverride")
         if ((Test-Path (Join-Path $incOverride "raylib.h")) -and (Test-RaylibLibDir $libOverride)) {
-            $result.IncludeDir = (Resolve-Path $incOverride).Path
-            $result.LibDir = (Resolve-Path $libOverride).Path
-            $result.SourceDesc = "RAYLIB_INCLUDE + RAYLIB_LIB"
-            return $result
+            return @{
+                IncludeDir = (Resolve-Path $incOverride).Path
+                LibDir     = (Resolve-Path $libOverride).Path
+                RcData     = $null
+                SourceDesc = "RAYLIB_INCLUDE + RAYLIB_LIB"
+            }
         }
     }
 
@@ -159,9 +260,11 @@ function Find-RaylibInstallation {
     }
 
     # 2) Algılanan derleyicinin kendi sysroot klasörü (Dev-C++ veya MSYS2 kurulumları için kritik)
-    $compilerParent = Split-Path -Parent $CompilerBinDir
-    $roots.Add(@{ Path = $compilerParent; Label = "Derleyici Sysroot" })
-    $roots.Add(@{ Path = (Join-Path $compilerParent "x86_64-w64-mingw32"); Label = "Derleyici MinGW32 Sysroot" })
+    if (-not [string]::IsNullOrWhiteSpace($CompilerBinDir)) {
+        $compilerParent = Split-Path -Parent $CompilerBinDir
+        $roots.Add(@{ Path = $compilerParent; Label = "Derleyici Sysroot" })
+        $roots.Add(@{ Path = (Join-Path $compilerParent "x86_64-w64-mingw32"); Label = "Derleyici MinGW32 Sysroot" })
+    }
 
     # 3) Standart Windows raylib kurulum klasörleri
     $roots.Add(@{ Path = "C:\raylib\raylib"; Label = "Resmi raylib kurulumu (C:\raylib\raylib)" })
@@ -182,40 +285,8 @@ function Find-RaylibInstallation {
         $label = $entry.Label
         if ([string]::IsNullOrWhiteSpace($root)) { continue }
         $SearchedRaylib.Add("$root ($label)")
-        if (-not (Test-Path $root)) { continue }
-
-        # Düzen A: <root>\include\raylib.h + <root>\lib\libraylib.*
-        $incA = Join-Path $root "include"
-        $libA = Join-Path $root "lib"
-        if ((Test-Path (Join-Path $incA "raylib.h")) -and (Test-RaylibLibDir $libA)) {
-            $result.IncludeDir = (Resolve-Path $incA).Path
-            $result.LibDir = (Resolve-Path $libA).Path
-            $rcCand = Join-Path $root "src\raylib.rc.data"
-            if (Test-Path $rcCand) { $result.RcData = (Resolve-Path $rcCand).Path }
-            $result.SourceDesc = "$label ($root)"
-            return $result
-        }
-
-        # Düzen B: <root>\src\raylib.h + <root>\src\libraylib.a (resmi raylib Windows kurulumu)
-        $srcDir = Join-Path $root "src"
-        if ((Test-Path (Join-Path $srcDir "raylib.h")) -and (Test-RaylibLibDir $srcDir)) {
-            $result.IncludeDir = (Resolve-Path $srcDir).Path
-            $result.LibDir = (Resolve-Path $srcDir).Path
-            $rcCand = Join-Path $srcDir "raylib.rc.data"
-            if (Test-Path $rcCand) { $result.RcData = (Resolve-Path $rcCand).Path }
-            $result.SourceDesc = "$label ($srcDir)"
-            return $result
-        }
-
-        # Düzen C: Doğrudan src klasörü verildiyse
-        if ((Test-Path (Join-Path $root "raylib.h")) -and (Test-RaylibLibDir $root)) {
-            $result.IncludeDir = (Resolve-Path $root).Path
-            $result.LibDir = (Resolve-Path $root).Path
-            $rcCand = Join-Path $root "raylib.rc.data"
-            if (Test-Path $rcCand) { $result.RcData = (Resolve-Path $rcCand).Path }
-            $result.SourceDesc = "$label ($root)"
-            return $result
-        }
+        $found = Find-RaylibInRoot -Root $root -Label $label
+        if ($found) { return $found }
     }
 
     Write-Error (@(
@@ -226,6 +297,108 @@ function Find-RaylibInstallation {
         "Çözüm: raylib'i C:\raylib altına veya Dev-C++/MSYS2 include+lib klasörlerine kurun;"
         "farklı bir klasör kullanıyorsanız 'raylib.local.env' içinde RAYLIB_PATH=... tanımlayın."
     ) -join [Environment]::NewLine)
+}
+
+function Resolve-DesktopToolchain {
+    $customCompiler = Get-ConfigVar "COMPILER_PATH"
+    $customRaylibPath = Get-ConfigVar "RAYLIB_PATH"
+    $customRaylibInc = Get-ConfigVar "RAYLIB_INCLUDE"
+    $customRaylibLib = Get-ConfigVar "RAYLIB_LIB"
+
+    # 1) COMPILER_PATH açıkça verildiyse ona kesin öncelik ver
+    if ($customCompiler) {
+        $gcc = Find-GccCompiler
+        $bin = Split-Path -Parent $gcc
+        $rl = Find-RaylibInstallation -CompilerBinDir $bin
+        return @{ GccExe = $gcc; RaylibInfo = $rl }
+    }
+
+    # 2) Yalnızca RAYLIB_* açıkça verildiyse önce raylib'i bul, eşleşen derleyiciyi ara
+    if ($customRaylibPath -or ($customRaylibInc -and $customRaylibLib)) {
+        $rl = Find-RaylibInstallation -CompilerBinDir ""
+        $companion = Find-CompanionCompilerForRaylib -RaylibDir $rl.LibDir
+        if (-not $companion -and $customRaylibPath) {
+            $companion = Find-CompanionCompilerForRaylib -RaylibDir $customRaylibPath
+        }
+        $gcc = if ($companion) { $companion } else { Find-GccCompiler }
+        return @{ GccExe = $gcc; RaylibInfo = $rl }
+    }
+
+    # 3) Otomatik eşleştirme: Önce aynı toolchain/pakete ait (derleyici + raylib) çiftlerini ara.
+    #    Böylece PATH'teki eski Dev-C++/MinGW gcc.exe, C:\raylib\w64devkit ile derlenmiş libraylib.a ile karışmaz.
+    $seenBins = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase)
+
+    # 3a) PATH üzerindeki tüm gcc.exe adaylarından kendi raylib kurulumuna sahip olanı tercih et
+    $pathCmds = @(Get-Command "gcc.exe" -All -ErrorAction SilentlyContinue)
+    foreach ($cmd in $pathCmds) {
+        if (-not $cmd -or -not (Test-Path $cmd.Source)) { continue }
+        $gccPath = (Resolve-Path $cmd.Source).Path
+        $binDir = Split-Path -Parent $gccPath
+        if (-not $seenBins.Add($binDir)) { continue }
+        $matchedRl = Find-RaylibForCompilerBin -CompilerBinDir $binDir -LabelPrefix "PATH Toolchain"
+        if ($matchedRl) {
+            return @{ GccExe = $gccPath; RaylibInfo = $matchedRl }
+        }
+    }
+
+    # 3b) Bilinen kurulum klasörlerinden kendi raylib kütüphanesiyle eşleşen ilk çifti seç
+    foreach ($binDir in $KnownCompilerBins) {
+        if ([string]::IsNullOrWhiteSpace($binDir)) { continue }
+        $gccCand = Join-Path $binDir "gcc.exe"
+        if (-not (Test-Path $gccCand)) { continue }
+        $gccPath = (Resolve-Path $gccCand).Path
+        $resolvedBin = Split-Path -Parent $gccPath
+        if (-not $seenBins.Add($resolvedBin)) { continue }
+        $matchedRl = Find-RaylibForCompilerBin -CompilerBinDir $resolvedBin -LabelPrefix "Otomatik Toolchain"
+        if ($matchedRl) {
+            return @{ GccExe = $gccPath; RaylibInfo = $matchedRl }
+        }
+    }
+
+    # 4) Eşleşen tek paket yoksa ayrı derleyici + raylib aramasına geri dön
+    $gcc = Find-GccCompiler
+    $bin = Split-Path -Parent $gcc
+    $rl = Find-RaylibInstallation -CompilerBinDir $bin
+    return @{ GccExe = $gcc; RaylibInfo = $rl }
+}
+
+function Test-ToolchainLinkCompatibility {
+    param(
+        [string]$CompilerExe,
+        [hashtable]$RaylibInfo
+    )
+    $tmpDir = [System.IO.Path]::GetTempPath()
+    $probeSrc = Join-Path $tmpDir "raylib_env_check_$PID.c"
+    $probeExe = Join-Path $tmpDir "raylib_env_check_$PID.exe"
+    $prevEap = $ErrorActionPreference
+    try {
+        Set-Content -Path $probeSrc -Value "#include <raylib.h>`nint main(void){ InitWindow(1, 1, `"`"); CloseWindow(); return 0; }`n" -Encoding ASCII
+        $probeArgs = New-Object System.Collections.Generic.List[string]
+        $probeArgs.Add($probeSrc)
+        $probeArgs.Add("-o")
+        $probeArgs.Add($probeExe)
+        $probeArgs.Add("-std=c99")
+        $probeArgs.Add("-DPLATFORM_DESKTOP")
+        if ($RaylibInfo.RcData) { $probeArgs.Add($RaylibInfo.RcData) }
+        $probeArgs.Add("-I$($RaylibInfo.IncludeDir)")
+        $probeArgs.Add("-L$($RaylibInfo.LibDir)")
+        $probeArgs.Add("-lraylib")
+        $probeArgs.Add("-lopengl32")
+        $probeArgs.Add("-lgdi32")
+        $probeArgs.Add("-lwinmm")
+
+        $ErrorActionPreference = "Continue"
+        $output = & $CompilerExe @probeArgs 2>&1
+        $exitCode = $LASTEXITCODE
+        return @{
+            Success = ($exitCode -eq 0)
+            Output  = ($output | Out-String).Trim()
+        }
+    }
+    finally {
+        $ErrorActionPreference = $prevEap
+        Remove-Item -Path $probeSrc, $probeExe -Force -ErrorAction SilentlyContinue
+    }
 }
 
 function Ensure-DebuggerJunction {
@@ -351,18 +524,30 @@ if ($Web) {
 }
 
 # --- Masaüstü Windows tespiti ---
-$GccExe = Find-GccCompiler
+$Toolchain = Resolve-DesktopToolchain
+$GccExe = $Toolchain.GccExe
 $CompilerBin = Split-Path -Parent $GccExe
 $env:PATH = "$CompilerBin;$env:PATH"
-$RaylibInfo = Find-RaylibInstallation -CompilerBinDir $CompilerBin
+$RaylibInfo = $Toolchain.RaylibInfo
 $GdbExe = Join-Path $CompilerBin "gdb.exe"
 $JunctionBin = Ensure-DebuggerJunction -CompilerBinDir $CompilerBin
 
 Update-CompileCommands -CompilerExe $GccExe -IncludeDir $RaylibInfo.IncludeDir
 
 if ($Check) {
+    $gccVer = ""
+    try {
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        $v = (& $GccExe -dumpversion 2>$null | Select-Object -First 1)
+        if ($v) { $gccVer = " (GCC $($v.Trim()))" }
+    } finally {
+        $ErrorActionPreference = $prevEap
+    }
+    $linkProbe = Test-ToolchainLinkCompatibility -CompilerExe $GccExe -RaylibInfo $RaylibInfo
+
     Write-Host "=== raylib Ortam Kontrol Raporu (Windows) ==="
-    Write-Host "Derleyici (gcc) : $GccExe"
+    Write-Host "Derleyici (gcc) : $GccExe$gccVer"
     Write-Host "Hata Ayıklayıcı : $(if (Test-Path $GdbExe) { $GdbExe } else { 'Bulunamadı (yalnızca Çalıştır görevi kullanılabilir)' })"
     Write-Host "VS Code Bağlantı: $(if ($JunctionBin) { $JunctionBin } else { 'Oluşturulamadı' })"
     Write-Host "raylib Kaynağı  : $($RaylibInfo.SourceDesc)"
@@ -372,7 +557,16 @@ if ($Check) {
     if (-not $NoCompileCommands) {
         Write-Host "IntelliSense    : $(Join-Path $RepoRoot 'compile_commands.json') güncellendi"
     }
-    exit 0
+    if ($linkProbe.Success) {
+        Write-Host "Bağlama Testi   : Başarılı (derleyici ve raylib uyumlu)"
+        exit 0
+    } else {
+        Write-Host "Bağlama Testi   : BAŞARISIZ (derleyici ile libraylib uyumsuz!)"
+        if ($linkProbe.Output) {
+            Write-Host $linkProbe.Output
+        }
+        Write-Error "Seçilen derleyici ($GccExe) ile raylib kütüphanesi ($($RaylibInfo.LibDir)) birlikte bağlanamıyor. 'raylib.local.env' içinde uyumlu COMPILER_PATH ve RAYLIB_PATH belirtin."
+    }
 }
 
 # Kaynak dosyaları topla
