@@ -483,5 +483,8 @@ Klasörde toplam **4 ses/müzik** dosyası bulunur (`InitAudioDevice()` sonrası
 
 > **Dikkat:** Linux ve WebAssembly büyük/küçük harf duyarlı olduğu için müzik dosyası kodda birebir `"assets/IcyMarioRun.mp3"` olarak yazılmalıdır.
 
-### Görsel Üretim ve Kullanım Notu
-> `BounceBounce/img/` klasöründeki tüm karakter ve çevre görselleri, CENG111 dersinde **yalnızca eğitim amaçlı (ticari olmayan)** olarak kullanılmak üzere **Microsoft Bing Image Generator** ve metin istemleri (prompt) kullanılarak üretilmiş, ardından arka planları şeffaf PNG formatına dönüştürülmüştür (zemin görseli yatayda kesintisiz tekrarlanacak şekilde işlenmiştir).
+### Görsel, Müzik ve Ses Üretim / Atıf Notu
+> Bu projedeki tüm görsel ve ses varlıkları CENG111 dersinde **yalnızca eğitim amaçlı (ticari olmayan)** kullanılmak üzere üretilmiştir:
+> - **Görseller (`BounceBounce/img/`):** **Microsoft Bing Image Generator** ve metin istemleri (prompt) kullanılarak üretilmiş, ardından arka planları şeffaf PNG formatına dönüştürülmüştür (zemin görseli yatayda kesintisiz tekrarlanacak şekilde işlenmiştir).
+> - **Arka plan müziği (`BounceBounce/assets/IcyMarioRun.mp3`):** **Suno AI** (`https://suno.com`) ile üretilmiştir.
+> - **Ses efektleri (`BounceBounce/assets/jump.wav`, `hit.wav`, `bounce.wav`):** **sfxr** (`https://sfxr.me/`) üzerinden üretilmiştir.
