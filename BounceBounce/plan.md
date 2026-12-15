@@ -3,6 +3,10 @@
 > **Amaç:** 2 – 2.5 saatlik CENG111 canlı kodlama dersinde **eğitmene rehberlik etmek** ve öğrencilere **C dili temellerini (işaretçiler, `struct`, `enum`, diziler, matematiksel modelleme)** gerçek bir oyun üzerinde pratik ettirmek.
 > **Not:** Bu belge bir kod dökümü değil, **yöntem + formül + sözde kod (pseudo-code)** kılavuzudur; Raylib fonksiyon imzaları için ders sırasında Raylib cheatsheet kullanılabilir.
 
+### Bitmiş Ürün Önizlemesi
+
+![BounceBounce — Bitmiş Ürün Önizlemesi](demo.gif)
+
 ---
 
 ## 1. Zaman Planı ve Pedagojik Kazanımlar
@@ -31,7 +35,7 @@
 - `#define ZEMIN_Y (EKRAN_YUKSEKLIGI - 60)` *(ifade mutlaka parantez içinde tanımlanır → `540`)*. `ZEMIN_Y`, **karakterlerin ayaklarının bastığı fiziksel zemin çizgisidir**.
 - **Koordinat hizalaması (`OyunuBaslat`):**
   - Kutup ayısı (`Rectangle konum`): sol-üst köşe (`origin = {0, 0}`) ile çizildiği için **`{ 50, ZEMIN_Y - 100, 100, 100 }`** olarak konumlandırılır (`y = ZEMIN_Y` yazmak ayıyı zeminin altına iter!).
-  - `sopaKonumu`: ayının vuruş hizasında **`{ 150, ZEMIN_Y - 50 }`** (`(150, 490)`).
+  - `sopaKonumu`: ayının vuruş hizasında **`{ 150, ZEMIN_Y - 85 }`** (`(150, 455)` — `sopaKonumu.y + VURUS_ARALIGI = ZEMIN_Y - yaricap` olacak şekilde zeminin üstünde kalır, böylece geç vuruşlar (`d < 0`) zemine takılmaz).
   - Penguen: `yaricap = 40` (`80×80` çizim), başlangıç merkezi **`{ 150, 250 }`**.
   - Atlama platformu: üst yüzeyi penguenin ayak hizasında (`250 + 40 = 290`, hafif kar payıyla `y ≈ 286`) konumlanır; yalnızca görseldir, `DUSUS` sırasında çarpışma kontrolüne girmez.
   - Hem `DUSUS` ıska kontrolü hem `UCUS` zemin çarpışması **aynı `ZEMIN_Y`** sabitini kullanmalıdır.
@@ -65,12 +69,12 @@ BASLANGIC --[SPACE]--> DUSUS --[isabetli SPACE]--> UCUS --[hiz.x == 0]--> SON
 
 - **`Oyun`** *(Tüm oyun durumunu taşıyan ana yapı)*:
   - *Her turda `OyunuBaslat` içinde sıfırlanan alanlar:*
-    - `Oyuncu oyuncu`, `Penguen penguen`, `OyunDurumu durum` (`BASLANGIC`), `bool vurusHakkiVar` (`true`), `Vector2 sopaKonumu` (`{ 150, ZEMIN_Y - 50 }`), `float yerCekimi` (`YERCEKIMI`), `Vurus vurus` (`{ 0 }`), `float sopaGucu` (`2.0f`), `Camera2D kamera`.
+    - `Oyuncu oyuncu`, `Penguen penguen`, `OyunDurumu durum` (`BASLANGIC`), `bool vurusHakkiVar` (`true`), `Vector2 sopaKonumu` (`{ 150, ZEMIN_Y - 85 }`), `float yerCekimi` (`YERCEKIMI`), `Vurus vurus` (`{ 0 }`), `float sopaGucu` (`2.0f`), `Camera2D kamera`.
   - *Oyun boyunca korunan (tur sıfırlamasında dokunulmayan) alanlar:*
     - `float enUzunMesafe`: metre cinsinden en iyi skor (turdan tura korunur).
     - `Texture2D dokular[DOKU_SAYISI]`: başlangıçta `DokuYukle` ile bir kez yüklenen GPU doku tanıtıcıları.
   - *Opsiyonel modüller eklendikçe `Oyun` içine eklenen alanlar:*
-    - **Opsiyonel A:** `Nesne nesneler[MAX_NESNE]` (tur başında tüm `aktif = false`), `float sonUretimX` (`500.0f`).
+    - **Opsiyonel A:** `Nesne nesneler[MAX_NESNE]` (tur başında tüm `aktif = false`), `float sonUretimX` (`700.0f`).
     - **Opsiyonel D:** `GokyuzuOge gokyuzu[MAX_GOKYUZU]`, `float oncekiKameraX` *(tur başında `kamera.target.x` değerine eşitlenir; eşitlenmezse `R` ile reset sonrası `dxKamera` sıçraması bulutları ekrandan fırlatır!)*.
 
 **4. Global Değişken Olmadan `Oyun` ve Emscripten Döngüsü:**
@@ -146,7 +150,7 @@ PenguenGuncelle(oyun) — Temel Adım:
 
 ### Adım 4 (20 dk) — Sopayla Vurma Mekaniği (`VurmaKontrolu`)
 
-`DUSUS` durumunda çalışır. *(Önemli: Eğer `PenguenGuncelle` penguenin yere çarptığını görüp `durum = SON` yaptıysa aynı karede vurulmasını önlemek için `VurmaKontrolu` ya `PenguenGuncelle` öncesinde çağrılmalı ya da başında `if (oyun->durum != DUSUS) return;` kontrolü yapmalıdır.)* Penguenin sopanın ideal noktasına (`sopaKonumu.y = ZEMIN_Y - 50`) olan dikey sapması ölçülür:
+`DUSUS` durumunda çalışır. *(Önemli: Eğer `PenguenGuncelle` penguenin yere çarptığını görüp `durum = SON` yaptıysa aynı karede vurulmasını önlemek için `VurmaKontrolu` ya `PenguenGuncelle` öncesinde çağrılmalı ya da başında `if (oyun->durum != DUSUS) return;` kontrolü yapmalıdır.)* Penguenin sopanın ideal noktasına (`sopaKonumu.y = ZEMIN_Y - 85`) olan dikey sapması ölçülür:
 
 1. **`SPACE` basıldığında ve `vurusHakkiVar == true` ise:**
    - `vurusHakkiVar = false` (düşüş başına tek hak) ve `oyuncu.kareIndeks = DOKU_AYI_VUR`.
@@ -231,8 +235,7 @@ ZeminCiz(oyun):
 
 **3. Atlama Platformu (`PlatformCiz`):**
 - Sabit dünya koordinatında (`BeginMode2D` içinde), penguenin başlangıç ayağının hemen altına çizilir:
-  - Üst kenar: `250 + 40 - 4 = 286`, yatay merkez: `x = 150`.
-  - `platform1.png` (buz sarkıtlı kar platformu) veya `platform2.png` (karlı ahşap/taş platform) kullanılabilir; `1248×832` en-boy oranını korumak için `hedefGenislik = hedefYukseklik * (doku.width / (float)doku.height)` formülü uygulanır.
+  - `platform1.png` (`0.2f` ölçeğiyle `(25.0f, 244.0f)` konumunda `DrawTextureEx(doku, (Vector2){ 25.0f, 244.0f }, 0.0f, 0.2f, WHITE)`) kar üst yüzeyi penguenin ayak hizasının (`y ≈ 290`) hemen altına oturacak şekilde hizalanır; `platform2.png` alternatiftir (`1248×832` en-boy oranını korumak için `hedefGenislik = hedefYukseklik * (doku.width / (float)doku.height)` formülü de kullanılabilir).
 - Penguen fırlatılıp kamera sağa kaydığında platform doğal olarak ayıyla birlikte sahnenin solunda kalır.
 
 **4. Çizim Katmanları (`OyunCizdir`):**
@@ -256,11 +259,11 @@ ZeminCiz(oyun):
 - **Veri Yapısı (`#define MAX_NESNE 20`):**
   - `Nesne`:
     - `Vector2 konum`: nesnenin **merkez** koordinatı (`x = sonUretimX`, `y = ZEMIN_Y - yaricap`).
-    - `float yaricap`: `CheckCollisionCircles` çarpışma yarıçapı (örn. `35.0f`–`45.0f`).
+    - `float yaricap`: `CheckCollisionCircles` çarpışma yarıçapı (Deniz Aslanı: `38.0f`, Fok: `34.0f`).
     - `NesneTipi tip`: `TIP_DENIZ_ASLANI` veya `TIP_FOK`.
     - `bool aktif`: yuvanın aktif olarak sahnede olup olmadığı (`false` olan yuvalar yeni nesne için yeniden kullanılır).
     - `bool carpti`: aynı nesneye art arda karelerde çarpılmasını önler ve tepki karesini (`_2`) gösterir.
-  - `Oyun` yapısına eklenenler: `Nesne nesneler[MAX_NESNE]` ve `float sonUretimX` (`OyunuBaslat` içinde tüm `aktif = false`, `sonUretimX = 500.0f`).
+  - `Oyun` yapısına eklenenler: `Nesne nesneler[MAX_NESNE]` ve `float sonUretimX` (`OyunuBaslat` içinde tüm `aktif = false`, `sonUretimX = 700.0f`).
   > **Önemli (`dokular` ve `Nesne` ayrımı):** `Nesne` içinde **asla `Texture2D` tutulmaz**. 20 nesnenin tamamı `oyun->dokular[...]` içindeki hazır dokuları paylaşır.
 - **Yaşam Döngüsü (sözde kod):**
   ```text
@@ -269,18 +272,18 @@ ZeminCiz(oyun):
   kameraSag = kamera.target.x + gorunurGenislik + 150.0f
   ```
   1. *Pasifleştirme (Despawn):* `nesne.aktif && nesne.konum.x < kameraSol` ise `nesne.aktif = false`.
-  2. *İleride Üretme (Spawn):* `while (sonUretimX < kameraSag)`: dizide `aktif == false` ilk boş yuvayı bul → `sonUretimX += GetRandomValue(280, 520)` → `konum = (sonUretimX, ZEMIN_Y - yaricap)` → rastgele tip ve `aktif = true, carpti = false`.
+  2. *İleride Üretme (Spawn):* `while (sonUretimX < kameraSag)`: dizide `aktif == false` ilk boş yuvayı bul → `sonUretimX += GetRandomValue(550, 1050)` → `konum = (sonUretimX, ZEMIN_Y - yaricap)` → rastgele tip (`%45` Deniz Aslanı, `%55` Fok) ve `aktif = true, carpti = false`.
 - **Çarpışma Fiziği (`CheckCollisionCircles`):**
-  - **Deniz Aslanı (Trambolin / Zıplatıcı):** Yalnızca aşağı düşerken (`hiz.y > 0`) ve `!nesne.carpti` iken tetiklenir. Alçaktan gelen çarpışmalarda bile sıçramayı garantilemek için minimum hız tabanı uygulanır:
+  - **Deniz Aslanı (Kontrollü Trambolin / Zıplatıcı):** Yalnızca aşağı düşerken (`hiz.y > 0`) ve `!nesne.carpti` iken tetiklenir. Turların sonsuza uzamaması için dikey hız alt/üst sınırla (`Clamp`) tutulur ve yatay hız dengelenir:
     ```text
-    sekmeY = fmaxf(penguen.hiz.y * 1.15f, SEALION_MIN_BOOST_Y)   // Örn: 650.0f
+    sekmeY = Clamp(penguen.hiz.y * 0.95f, SEALION_MIN_BOOST_Y, SEALION_MAX_BOOST_Y)  // 420.0f .. 700.0f
     penguen.hiz.y = -sekmeY
-    penguen.hiz.x += SEALION_BOOST_X                             // Örn: +150.0f
-    nesne.carpti = true                                          // Görseli DOKU_DENIZ_ASLANI_2 yap
+    penguen.hiz.x = penguen.hiz.x * 0.92f + SEALION_BOOST_X                          // +50.0f
+    nesne.carpti = true                                                              // Görseli DOKU_DENIZ_ASLANI_2 yap
     ```
-  - **Fok (İki Tasarım Seçeneği):**
-    - *Seçenek 1 — Yumuşak Zıplatıcı:* `sekmeY = fmaxf(hiz.y * 0.95f, SEAL_MIN_BOOST_Y)` (örn. `480.0f`), `hiz.x += 60.0f`, `nesne.carpti = true` (görseli `DOKU_FOK_2` yap).
-    - *Seçenek 2 — Yavaşlatıcı Engel:* `hiz.x *= 0.45f; hiz.y = -250.0f; nesne.carpti = true;` (görseli `DOKU_FOK_2` yap).
+  - **Fok (Tasarım Seçenekleri):**
+    - *Varsayılan — Yavaşlatıcı Engel:* `penguen.hiz.x *= SEAL_SLOW_X;` (`0.55f`), `penguen.hiz.y = -SEAL_BOUNCE_Y;` (`-260.0f`), `nesne.carpti = true;` (görseli `DOKU_FOK_2` yap).
+    - *Alternatif — Yumuşak Zıplatıcı:* İstenirse Fok da düşük tavanlı bir zıplatıcıya çevrilebilir *(ancak her iki nesne de hız artırırsa turlar aşırı uzayabilir)*.
 
 - **CENG111 Pratiği / Tartışma:** *"Neden `malloc`/`free` yerine sabit `MAX_NESNE = 20` dizisi kullandık? `aktif` bayrağının bellek yönetimindeki rolü nedir?"*
 
@@ -289,7 +292,7 @@ ZeminCiz(oyun):
 ### Opsiyonel B — Havada Dalış / Yere Çakılma (`Slam` Mekaniği)
 
 `UCUS` sırasında penguen yerden yüksekteyken (`konum.y < ZEMIN_Y - yaricap`) oyuncu `SPACE` (veya aşağı ok) tuşuna basarsa `hiz.y += SLAM_FORCE` (örn. `+600.0f`).
-→ Deniz aslanı formülündeki `hiz.y * 1.15f` çarpanıyla otomatik sinerji yaratır: deniz aslanının tam üstünde dalış yapan oyuncu çok daha yükseğe fırlar.
+→ Deniz aslanı formülündeki `Clamp(hiz.y * 0.95f, SEALION_MIN_BOOST_Y, SEALION_MAX_BOOST_Y)` (`420.0f .. 700.0f`) aralığıyla otomatik sinerji yaratır: deniz aslanının tam üstünde dalış yapan oyuncu tavan hızına (`700 px/s`) ulaşır.
 
 ---
 
@@ -328,7 +331,7 @@ Sabit arka plan yerine **tek bir `derinlik` (`0.20f .. 0.70f`) parametresiyle** 
 GokyuzuBaslat(oyun):
   oncekiKameraX = kamera.target.x
   Her i (0..MAX_GOKYUZU-1) için rastgele ekran X (0..EKRAN_GENISLIGI),
-  rastgele Y (30 .. ZEMIN_Y * 0.55), rastgele derinlik (0.20..0.70), rastgele faz
+  rastgele Y (25 .. ZEMIN_Y * 0.55), rastgele derinlik (0.20..0.70), rastgele faz
   ve tip (%65 bulut -> DOKU_BULUT_1..3, %35 martı -> derinlik >= 0.45 ise DOKU_MARTI_1, değilse DOKU_MARTI_2) ata.
   *(İsteğe bağlı: diziyi derinlik değerine göre küçükten büyüğe sırala → yakınlar uzakların önünde çizilir!)*
 
@@ -340,9 +343,9 @@ GokyuzuGuncelle(oyun, dt):
       oge.konum.x += (-dxKamera * oge.derinlik) + (oge.kendiHizi * dt)
 
       // Ekranın solundan çıktıysa silme, sağ kenarın dışından yeniden doğur (recycle)
-      EĞER oge.konum.x < -150 İSE:
+      EĞER oge.konum.x < -200 İSE:
           oge.konum.x = EKRAN_GENISLIGI + GetRandomValue(80, 300)
-          oge.konum.y = GetRandomValue(30, (int)(ZEMIN_Y * 0.55f))
+          oge.konum.y = GetRandomValue(25, (int)(ZEMIN_Y * 0.55f))
           oge.derinlik = GetRandomValue(20, 70) / 100.0f
 
 GokyuzuCiz(oyun):   // ClearBackground sonrası, BeginMode2D ÖNCESİ
@@ -373,7 +376,7 @@ GokyuzuCiz(oyun):   // ClearBackground sonrası, BeginMode2D ÖNCESİ
 | `EKRAN_GENISLIGI` × `EKRAN_YUKSEKLIGI` | `800` × `600` | Pencere çözünürlüğü |
 | `ZEMIN_Y` | `(EKRAN_YUKSEKLIGI - 60)` | Fiziksel zemin çizgisi (`540`) |
 | `YERCEKIMI` | `850.0f` | Düşüş ivmesi (`px/s²`) |
-| `VURUS_ARALIGI` | `40.0f` | `d ∈ [-1, 1]` pencere yarı-yüksekliği (`px`) |
+| `VURUS_ARALIGI` | `45.0f` | `d ∈ [-1, 1]` pencere yarı-yüksekliği (`px`) |
 | `HIZ_CARPANI` | `1000.0f` | Temel vuruş hız ölçeği (`px/s`) |
 | `sopaGucu` *(Oyun alanı)* | `2.0f` | Sopa çarpanı (`HIZ_CARPANI * sopaGucu` = `2000 px/s`) |
 | `penguen.yaricap` | `40.0f` | Penguen çarpışma yarıçapı (`80×80` çizim) |
@@ -382,9 +385,12 @@ GokyuzuCiz(oyun):   // ClearBackground sonrası, BeginMode2D ÖNCESİ
 | `CARPMA_SURTUNMESI` | `0.85f` | Zemin sekmesinde korunan yatay hız (`%85`) |
 | `KAYMA_SURTUNMESI` | `350.0f` | Buzda kayma yavaşlama ivmesi (`px/s²`) |
 | `MIN_ZIPLAMA_HIZI` | `120.0f` | Zıplamadan kaymaya geçiş eşiği (`px/s`) |
-| `SEALION_MIN_BOOST_Y` | `650.0f` | *(Opsiyonel A)* Deniz aslanı minimum fırlatma hızı |
-| `SEALION_BOOST_X` | `150.0f` | *(Opsiyonel A)* Deniz aslanı ileri hız bonusu |
-| `SLAM_FORCE` | `600.0f` | *(Opsiyonel B)* Havada dalış dikey hız artışı |
+| `SEALION_MIN_BOOST_Y` | `420.0f` | *(Opsiyonel A)* Deniz aslanı minimum fırlatma hızı (`px/s`) |
+| `SEALION_MAX_BOOST_Y` | `700.0f` | *(Opsiyonel A)* Deniz aslanı maksimum fırlatma hızı tavanı (`px/s`) |
+| `SEALION_BOOST_X` | `50.0f` | *(Opsiyonel A)* Deniz aslanı ileri hız desteği (`hiz.x * 0.92f + 50.0f`) |
+| `SEAL_BOUNCE_Y` | `260.0f` | *(Opsiyonel A)* Fok çarpışması dikey sekme hızı (`px/s`) |
+| `SEAL_SLOW_X` | `0.55f` | *(Opsiyonel A)* Fok çarpışması yatay hız çarpanı (`%55` korunur) |
+| `SLAM_FORCE` | `600.0f` | *(Opsiyonel B)* Havada dalış dikey hız artışı (`px/s`) |
 
 ---
 
@@ -394,7 +400,7 @@ GokyuzuCiz(oyun):   // ClearBackground sonrası, BeginMode2D ÖNCESİ
 1. **Başlatılmamış yerel `struct`:** `Oyun oyun;` yerine `Oyun oyun = { 0 };` yazın; aksi halde `enUzunMesafe`, `nesneler[].aktif` ve sayaçlar çöp değerlerle başlar.
 2. **`OyunuBaslat` içinde her şeyi sıfırlama tuzağı:** `*oyun = (Oyun){ 0 };` veya `memset` yaparsanız **`dokular[]` tanıtıcılarını ve `enUzunMesafe` rekorunu da silersiniz!** Yalnızca tur alanlarını (ve `vurus = (Vurus){0}`) sıfırlayın.
 3. **Değerle vs işaretçiyle geçirme:** `void X(Oyun oyun)` kopya üzerinde çalışır, değişiklik kalıcı olmaz; daima `Oyun *oyun` kullanın.
-4. **Tamsayı bölmesi (`int / int`):** `(sopaY - penguenY) / 40` veya `konum.x / 100` gibi ifadelerde iki taraf da tamsayıysa kesir kaybolur; `40.0f`, `100.0f` kullanın.
+4. **Tamsayı bölmesi (`int / int`):** `(sopaY - penguenY) / 45` veya `konum.x / 100` gibi ifadelerde iki taraf da tamsayıysa kesir kaybolur; `45.0f`, `100.0f` kullanın.
 5. **`TextFormat` format belirteci uyuşmazlığı:** `float` değeri `%d` ile yazdırmak tanımsız davranıştır (`%.2f` kullanın).
 6. **`fabsf(d)` unutulması:** Negatif `d` durumunda `1.0f - 0.5f * d` hızı artırır; mutlaka `fabsf(d)` kullanın.
 7. **`#define` makro parantezleri:** `#define ZEMIN_Y EKRAN_YUKSEKLIGI - 60` parantezsiz bırakılırsa `ZEMIN_Y * 0.55f` hatalı hesaplanır; daima `#define ZEMIN_Y (EKRAN_YUKSEKLIGI - 60)` yazın ve sonuna `;` koymayın.
