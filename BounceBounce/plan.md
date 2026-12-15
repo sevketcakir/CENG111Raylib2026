@@ -151,10 +151,15 @@ PenguenGuncelle(oyun) — Temel Adım:
 1. **`SPACE` basıldığında ve `vurusHakkiVar == true` ise:**
    - `vurusHakkiVar = false` (düşüş başına tek hak) ve `oyuncu.kareIndeks = DOKU_AYI_VUR`.
    - **Normalize sapma:**
-     $$d = \frac{\text{sopaKonumu.y} - \text{penguen.konum.y}}{\text{VURUS\_ARALIGI}}$$
-   - $\vert{}d\vert{} \le 1.0$ (`fabsf(d) <= 1.0f`) ise isabetli vuruş (`durum = UCUS`):
-     - **Açı:** $\theta = (45^\circ + d \cdot 30^\circ) \cdot \text{DEG2RAD}$ *(erken vuruş $d>0$ dik, geç vuruş $d<0$ yatay; aralık $[15^\circ, 75^\circ]$)*.
-     - **Hız büyüklüğü:** $V = \text{HIZ\_CARPANI} \cdot \text{sopaGucu} \cdot (1.0 - 0.5 \cdot \vert{}d\vert{})$ *(mutlaka `fabsf(d)`!)*.
+     ```math
+     d = \frac{\text{sopaKonumu.y} - \text{penguen.konum.y}}{\text{VURUS\_ARALIGI}}
+     ```
+   - $|d| \le 1.0$ (`fabsf(d) <= 1.0f`) ise isabetli vuruş (`durum = UCUS`):
+     - **Açı:** $\theta = (45^\circ + d \cdot 30^\circ) \cdot \text{DEG2RAD}$ *(erken vuruş `d > 0` dik, geç vuruş `d < 0` yatay; aralık `15°–75°`)*.
+     - **Hız büyüklüğü (mutlaka `fabsf(d)`!):**
+       ```math
+       V = \text{HIZ\_CARPANI} \cdot \text{sopaGucu} \cdot (1.0 - 0.5 \cdot |d|)
+       ```
      - **Hız vektörü:** `hiz.x = V * cosf(theta)` ve `hiz.y = -V * sinf(theta)`.
 - *(Görsel ipucu: `DUSUS` sırasında `sopaKonumu` etrafına `VURUS_ARALIGI` yarıçaplı yarı saydam sarı halka çizilir — dünya koordinatında, `BeginMode2D` içinde.)*
 
@@ -193,7 +198,7 @@ UCUS Kolu (PenguenGuncelle):
 - **Neden `hiz.y >= 0` dış koşulda olmalı?** İçeride yazılırsa yukarı fırlatılan (`hiz.y < 0`) penguen zemin yakınındayken doğrudan `DEĞİLSE` (kayma) koluna düşer ve `hiz.y = 0` olur!
 - **Neden `MIN_ZIPLAMA_HIZI` şart?** Eşik olmazsa penguen sonsuza kadar mikroskobik zıplamalar yapar ve `SON` durumuna geçmez.
 
-- **CENG111 Pratiği / Tartışma:** *"Buradaki doğrusal sürtünme (`1 - k*dt`) ile gerçek fizikteki $v^2$ sürtünmesi arasındaki oyun hissi farkı nedir?"*
+- **CENG111 Pratiği / Tartışma:** *"Buradaki doğrusal sürtünme (`1 - k*dt`) ile gerçek fizikteki v² sürtünmesi arasındaki oyun hissi farkı nedir?"*
 
 ---
 
