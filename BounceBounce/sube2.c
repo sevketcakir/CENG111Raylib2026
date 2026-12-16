@@ -2,6 +2,10 @@
 #include<stdio.h>
 #include<math.h>
 
+#if defined(PLATFORM_WEB)
+    #include <emscripten/emscripten.h>
+#endif
+
 #define EKRAN_GENISLIK 800
 #define EKRAN_YUKSEKLIK 600
 #define ZEMIN_Y (EKRAN_YUKSEKLIK - 60)
@@ -216,6 +220,12 @@ void OyunuGuncelleVeCiz(Oyun *oyun) {
     OyunGuncelle(oyun);
     OyunCiz(oyun);
 }
+
+#if defined(PLATFORM_WEB)
+static void WebDongu(void *arg) {
+    OyunuGuncelleVeCiz((Oyun *)arg);
+}
+#endif
 
 
 int main(void) {

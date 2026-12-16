@@ -2,6 +2,10 @@
 #include<stdio.h>
 #include<math.h>
 
+#if defined(PLATFORM_WEB)
+    #include <emscripten/emscripten.h>
+#endif
+
 #define EKRAN_GENISLIGI 800
 #define EKRAN_YUKSEKLIGI 600
 #define ZEMIN_Y (EKRAN_YUKSEKLIGI - 60)
@@ -204,6 +208,12 @@ void DokuBosalt(Oyun *oyun) {
         UnloadTexture(oyun->dokular[i]);
     }    
 }
+
+#if defined(PLATFORM_WEB)
+static void WebDongu(void *arg) {
+    OyunuGuncelleVeCiz((Oyun *)arg);
+}
+#endif
 
 int main(void) {
     Oyun oyun = { 0 };
